@@ -178,7 +178,7 @@ const StaffBookings = () => {
 
                 {/* STATUS */}
                 <div className="sb-card__status">
-                  <FaCheckCircle />
+                  {b.status === "paid" ? <FaCheckCircle /> : <span aria-hidden="true">⏳</span>}
                   <span>{b.status === "paid" ? "To‘lov tasdiqlangan" : b.status === "pending" ? "To‘lov kutilmoqda" : b.status === "failed" ? "To‘lov amalga oshmagan" : "Bron holati noma’lum"}</span>
                 </div>
 
