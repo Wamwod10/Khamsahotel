@@ -9,7 +9,7 @@ export function groupStaffBookingRows(rows = []) {
     const transaction = String(row.transactionId || "").trim();
     // Legacy/manual bookings without a transaction must never be merged.
     const key = transaction
-      ? JSON.stringify([transaction, row.room || "", row.date || "", row.time || "", row.duration || ""])
+      ? JSON.stringify([transaction, row.room || "", row.date || "", row.time || "", row.duration || "", row.status || ""])
       : "single:" + String(row.id);
     let group = groups.get(key);
     if (!group) {
