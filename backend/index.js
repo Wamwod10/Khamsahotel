@@ -1909,7 +1909,7 @@ app.get("/api/checkins", requireAdmin, async (req, res) => {
     params.push(offset);
     const offsetParam = params.length;
     const sql = `
-      SELECT id, rooms,
+      SELECT id, transaction_id, status, rooms,
              check_in, check_out,
              check_in_at, check_out_at,
              COALESCE(check_in_at,  (check_in::timestamp))  AS start_at,

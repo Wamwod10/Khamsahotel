@@ -6,6 +6,7 @@ import StaffBookingModal from "../components/StaffBookingModal";
 import { FaCheckCircle } from "react-icons/fa";
 import { adminFetch, clearAdminToken, getAdminToken } from "../staffApi";
 import { loadAllStaffBookings } from "./loadAllStaffBookings.js";
+import { groupStaffBookingRows } from "./groupStaffBookingRows.js";
 
 // Bron vaqti mehmonxona joylashgan hududning soati bilan chiqishi kerak.
 const hotelTimeFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -37,6 +38,8 @@ const StaffBookings = () => {
       const items = await loadAllStaffBookings(adminFetch);
       const mapped = items.map((b) => ({
           id: b.id,
+          transactionId: b.transaction_id || null,
+          status: b.status || "unknown",
           firstName: b.first_name || "",
           lastName: b.last_name || "",
           phone: b.phone || "",
@@ -50,7 +53,7 @@ const StaffBookings = () => {
           createdAt: b.created_at,
         }));
 
-      setBookings(mapped);
+      setBookings(groupStaffBookingRows(mapped));
     } catch (e) {
       if (e?.status === 401 || String(e?.message || "").includes("Unauthorized")) {
         clearAdminToken();
@@ -169,20 +172,21 @@ const StaffBookings = () => {
 
                 {/* INFO */}
                 <div className="sb-card__chips">
-                  <div className="chip">🛏 {b.room}</div>
+                  <div className="chip">🛏 {b.roomCount > 1 ? `${b.room} ×${b.roomCount}` : b.room}</div>
                   <div className="chip">⏱ {b.duration}</div>
                 </div>
 
                 {/* STATUS */}
                 <div className="sb-card__status">
-                  <FaCheckCircle />
-                  <span>To‘lov tasdiqlangan</span>
+                  {b.status === "paid" ? <FaCheckCircle /> : <span aria-hidden="true">⏳</span>}
+                  <span>{b.status === "paid" ? "To‘lov tasdiqlangan" : b.status === "pending" ? "To‘lov kutilmoqda" : b.status === "failed" ? "To‘lov amalga oshmagan" : "Bron holati noma’lum"}</span>
                 </div>
 
                 {/* PRICE */}
                 <div className="sb-card__price">
                   <span>💶 Price</span>
                   <h1>{b.price}€</h1>
+                  {b.roomCount > 1 && <small style={{display:"block",fontSize:12,color:"#65707e"}}>{b.roomCount} ta xona · har biri {(b.price / b.roomCount).toFixed(2)}€</small>}
                 </div>
               </div>
             </div>

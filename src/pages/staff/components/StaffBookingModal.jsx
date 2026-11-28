@@ -2,26 +2,28 @@ import React, { useEffect } from "react";
 import "./staff.scss";
 
 const StaffBookingModal = ({ booking, onClose, onDelete }) => {
-  if (!booking) return null;
-
   // 🔒 BODY SCROLL LOCK
   useEffect(() => {
+    if (!booking) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.body.style.overflow = prev || "auto";
     };
-  }, []);
+  }, [booking]);
 
   // ESC bilan yopish
   useEffect(() => {
+    if (!booking) return undefined;
     const handleKey = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+  }, [booking, onClose]);
+
+  if (!booking) return null;
 
   /* 🔥 DATE FORMAT */
   const formatDateTime = (d) => {
@@ -67,19 +69,31 @@ const StaffBookingModal = ({ booking, onClose, onDelete }) => {
             ⏰ <b>Kirish vaqti:</b> {booking.time || "-"}
           </p>
           <p>
-            🛏️ <b>Xona:</b> {booking.room}
+            🛏️ <b>Xona:</b> {booking.room} {booking.roomCount > 1 ? `×${booking.roomCount}` : ""}
           </p>
           <p>
             📆 <b>Davomiylik:</b> {booking.duration}
           </p>
           <p>
-            💶 <b>Narx:</b> {booking.price}€
+            💶 <b>{booking.roomCount > 1 ? "Jami narx" : "Narx"}:</b> {booking.price}€
           </p>
+          {booking.roomCount > 1 && (
+            <div style={{background:"#fff9f1",border:"1px solid #f2dbb8",borderRadius:10,padding:12,marginTop:12,fontSize:13}}>
+              <strong>{booking.roomCount} ta alohida xona bron qilingan</strong>
+              <div style={{display:"grid",gap:5,marginTop:7}}>
+                {booking.roomRows.map((row, index) => (
+                  <span key={row.id}>Xona {index + 1} · bron #{row.id} · {row.price}€</span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="staff-detail__actions">
+          {booking.roomCount > 1 && <p style={{fontSize:12,color:"#8e661c"}}>Bir nechta xonali to‘langan bronni shu oynadan yakka yozuv sifatida o‘chirib bo‘lmaydi.</p>}
           <button
             className="delete"
+            disabled={booking.roomCount > 1}
             onClick={() => {
               onDelete(booking.id);
               onClose();
