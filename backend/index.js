@@ -1,5 +1,6 @@
 // backend/index.js — Khamsa backend (Express + Bnovo + Octo + Postgres)
 import express from "express";
+import { isOctoCredentialRejection, PAYMENT_UNAVAILABLE_ERROR } from "./octoRejection.js";
 import { sanitizeGuestComment, isValidGuestComment, validPaymentRequestKey } from "./bookingGuestExperience.js";
 import cors from "cors";
 import fetch from "node-fetch";
@@ -102,6 +103,8 @@ function createRateLimiter({ windowMs, max, name }) {
 
 const adminLoginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 8, name: "admin-login" });
 const paymentLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 25, name: "create-payment" });
+// Stop further pending bookings while OCTO merchant credentials are being rejected.
+let octoCredentialRejectedUntil = 0;
 const availabilityLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 120, name: "availability" });
 const callbackLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 180, name: "payment-callback" });
 const contactLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 5, name: "contact-message" });
@@ -1430,7 +1433,11 @@ app.get("/api/bnovo/availability", availabilityLimiter, async (req, res) => {
 app.post("/create-payment", paymentLimiter, async (req, res) => {
   try {
     if (!OCTO_SHOP_ID || !OCTO_SECRET)
-      return res.status(500).json({ error: "Payment sozlanmagan (env yo'q)" });
+      return res.status(503).json(PAYMENT_UNAVAILABLE_ERROR);
+    if (Date.now() < octoCredentialRejectedUntil) {
+      res.setHeader("Retry-After", String(Math.ceil((octoCredentialRejectedUntil - Date.now()) / 1000)));
+      return res.status(503).json(PAYMENT_UNAVAILABLE_ERROR);
+    }
 
     const shopTransactionId = crypto.randomUUID();
     const clientRequestKey = validPaymentRequestKey(req.body?.requestKey);
@@ -1678,7 +1685,27 @@ app.post("/create-payment", paymentLimiter, async (req, res) => {
       return res.json({ paymentUrl: data.data.octo_pay_url });
     }
 
-    console.error("Octo error:", { status: octoRes.status, data });
+    // OCTO has explicitly refused our merchant credentials (HTTP 401, error 2).
+    // There can be no valid checkout for this transaction. Free its provisional
+    // room inventory without touching other transactions, including real payments.
+    if (isOctoCredentialRejection(octoRes.status, data)) {
+      octoCredentialRejectedUntil = Date.now() + 10 * 60 * 1000;
+      try {
+        await pgPool.query(
+          `UPDATE public.khamsachekin
+              SET status='failed', request_key=NULL
+            WHERE transaction_id=$1 AND status='pending'`,
+          [shopTransactionId]
+        );
+      } catch (cleanupError) {
+        console.error("Octo auth-rejection cleanup failed:", cleanupError?.code || "UNKNOWN");
+      }
+      console.error("Octo merchant authorization rejected:", {status:octoRes.status,error:data?.error});
+      return res.status(503).json(PAYMENT_UNAVAILABLE_ERROR);
+    }
+
+    // Unknown/transient gateway failures stay pending, as payment outcome is not verified.
+    console.error("Octo prepare_payment rejected:", {status:octoRes.status,error:data?.error});
 
     const msg =
       (data && (data.errMessage || data.message)) ||
