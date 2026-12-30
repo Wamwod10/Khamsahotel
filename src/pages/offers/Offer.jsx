@@ -16,7 +16,7 @@ const AccordionItem = ({ title, children }) => {
         setHeight("0px");
       }
     }
-  }, [isOpen]);
+  }, [isOpen, children]);
 
   return (
     <div className={`accordion-item ${isOpen ? "open" : ""}`}>
@@ -57,7 +57,9 @@ const Offer = () => {
       </AccordionItem>
 
       <AccordionItem title={t("section3_title")}>
-        <p>{t("section3_text")}</p>
+        {t("section3_text").split("\n\n").map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
       </AccordionItem>
 
       <AccordionItem title={t("section5_title")}>
